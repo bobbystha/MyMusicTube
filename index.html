@@ -287,17 +287,33 @@ function goHome(){
 function showResults(list,label){
   content.innerHTML = `<h2 class="section">${label}</h2>
     ${list.length?`<div class="rows">${list.map(t=>rowHTML(t)).join("")}</div>`
-      :`<p style="color:var(--text-dim);padding:20px 0">No matches found.</p>`}`;
+      :`<p style="color:var(--text-dim);padding:20px 0">No matches in the library (${CATALOG.length} songs). Try an artist or song from the list above, or add more tracks to the CATALOG in the code.</p>`}`;
 }
 
 function doSearch(){
   const q = document.getElementById("search").value.trim().toLowerCase();
   if(!q){goHome();return;}
-  const res = CATALOG.filter(t=>(t.title+" "+t.artist+" "+t.tag).toLowerCase().includes(q));
   setActive(null);
-  showResults(res,`Results for “${esc(q)}”`);
+  // word-by-word fuzzy match: every word must appear somewhere in title/artist/tag
+  const words = q.split(/\s+/).filter(Boolean);
+  const scored = CATALOG.map(t=>{
+    const title = t.title.toLowerCase(), hay = (t.title+" "+t.artist+" "+t.tag).toLowerCase();
+    let score = 0;
+    for(const w of words){
+      if(title.includes(w)) score += 2;          // title hits rank highest
+      else if(hay.includes(w)) score += 1;
+      else { score = -1; break; }                 // word missing -> discard
+    }
+    return {t, score};
+  })
+  .filter(x=>x.score>0)
+  .sort((a,b)=>b.score-a.score)
+  .map(x=>x.t);
+  showResults(scored,`Results for “${esc(q)}”`);
 }
 document.getElementById("search").addEventListener("keydown",e=>{if(e.key==="Enter")doSearch();});
+// live search while typing
+document.getElementById("search").addEventListener("input",()=>{doSearch();});
 
 function showLiked(){
   setActive(null);
